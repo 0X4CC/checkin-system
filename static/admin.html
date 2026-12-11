@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#147a4b" />
+    <title>早读签到 · 管理后台</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/common.css" />
+  </head>
+  <body>
+    <div id="loginView" class="login-wrap">
+      <div class="login-card card">
+        <span class="hero-badge">管理后台</span>
+        <h1 style="margin: 10px 0 6px; font-size: 26px">早读签到 · 管理</h1>
+        <p class="muted small">
+          老师 / 班长登录后可开关签到、补签、查看统计。
+        </p>
+        <form id="loginForm">
+          <input
+            id="passwordInput"
+            class="input"
+            type="password"
+            placeholder="管理员密码"
+            autocomplete="current-password"
+          />
+          <button
+            id="loginBtn"
+            class="btn btn-primary btn-block"
+            style="margin-top: 12px"
+            type="submit"
+          >
+            登录
+          </button>
+        </form>
+        <p id="loginError" class="error hidden"></p>
+      </div>
+    </div>
+
+    <main id="appView" class="page wide hidden">
+      <header class="admin-header">
+        <div>
+          <span class="hero-badge">管理后台</span>
+          <h1 id="className">班级早读签到</h1>
+          <p id="todayDate" class="muted small"></p>
+        </div>
+        <button id="logoutBtn" class="btn btn-ghost btn-small">退出</button>
+      </header>
+
+      <nav class="tabs">
+        <button class="tab-btn active" data-tab="today">今日</button>
+        <button class="tab-btn" data-tab="students">名单</button>
+        <button class="tab-btn" data-tab="history">历史</button>
+        <button class="tab-btn" data-tab="settings">设置</button>
+      </nav>
+
+      <section id="tab-today">
+        <div class="card code-panel">
+          <div class="session-row">
+            <div>
+              <div class="label">本轮签到码</div>
+              <div id="todayCode" class="code-display">------</div>
+              <div id="codeModeHint" class="code-mode"></div>
+              <div id="codeCountdown" class="code-countdown hidden"></div>
+            </div>
+            <span id="sessionBadge" class="pill">加载中</span>
+          </div>
+          <a
+            id="studentUrl"
+            class="url-display"
+            target="_blank"
+            rel="noopener"
+          ></a>
+          <p class="muted small" style="margin: 10px 0 0">
+            学生打开上面网址，先连接 CQUPT 校园网络，输入班长当前公布的签到码，再点自己的名字。
+          </p>
+          <div class="network-row">
+            <span id="networkInfo" class="muted small"></span>
+            <button id="refreshIpBtn" class="btn btn-ghost btn-small" type="button">
+              更新为我的当前 IP
+            </button>
+          </div>
+          <div class="form-row" style="margin-top: 14px">
+            <button id="openBtn" class="btn btn-primary" style="flex: 1">
+              开始签到
+            </button>
+            <button id="closeBtn" class="btn btn-secondary" style="flex: 1">
+              结束签到
+            </button>
+          </div>
+          <button
+            id="regenBtn"
+            class="btn btn-ghost btn-small"
+            style="margin-top: 6px; width: 100%"
+          >
+            重置本轮签到码
+          </button>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <h2>今日轮次</h2>
+            <span id="roundCount" class="muted small"></span>
+          </div>
+          <div id="sessionsTodayList" class="list"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <h2>本轮概况</h2>
+            <button id="todayRefreshBtn" class="btn btn-ghost btn-small">
+              刷新
+            </button>
+          </div>
+          <div class="stat-grid">
+            <div class="stat">
+              <div id="statTotal" class="stat-value">0</div>
+              <div class="stat-label">应到</div>
+            </div>
+            <div class="stat">
+              <div id="statChecked" class="stat-value">0</div>
+              <div class="stat-label">已签</div>
+            </div>
+            <div class="stat attention">
+              <div id="statUnsigned" class="stat-value">0</div>
+              <div class="stat-label">未签</div>
+            </div>
+            <div class="stat">
+              <div id="statLate" class="stat-value">0</div>
+              <div class="stat-label">迟到</div>
+            </div>
+            <div class="stat">
+              <div id="statLeave" class="stat-value">0</div>
+              <div class="stat-label">请假</div>
+            </div>
+            <div class="stat">
+              <div id="statAbsent" class="stat-value">0</div>
+              <div class="stat-label">缺勤</div>
+            </div>
+          </div>
+          <p id="networkFlagSummary" class="muted small" style="margin: 10px 0 0"></p>
+          <div class="divider"></div>
+          <div class="section-head">
+            <h3>未签到</h3>
+            <span id="unsignedCount" class="muted small"></span>
+          </div>
+          <div id="unsignedList" class="list"></div>
+        </div>
+
+        <div class="card">
+          <h2>已签到 / 异常</h2>
+          <p class="muted small">
+            可以改状态或撤销；未签到的同学在上方“未签到”列表处理。
+          </p>
+          <div id="allStudentsList" class="list"></div>
+        </div>
+      </section>
+
+      <section id="tab-students" class="hidden">
+        <div class="card">
+          <h2>批量导入名单</h2>
+          <p class="muted small">
+            每行一个学生，支持“姓名”或“学号,姓名”。也可以导入 CSV / TXT
+            文件。
+          </p>
+          <textarea
+            id="importText"
+            class="textarea"
+            placeholder="张三&#10;李四&#10;2026001,王五"
+          ></textarea>
+          <div class="form-row" style="margin-top: 10px">
+            <button id="importBtn" class="btn btn-primary" style="flex: 1">
+              导入
+            </button>
+            <label class="btn btn-secondary" style="flex: 1; cursor: pointer">
+              选择文件
+              <input
+                id="importFile"
+                type="file"
+                accept=".csv,.txt,text/plain,text/csv"
+                class="hidden"
+              />
+            </label>
+          </div>
+          <p id="importResult" class="muted small"></p>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <h2>学生名单</h2>
+            <button id="exportStudentsBtn" class="btn btn-ghost btn-small">
+              导出 CSV
+            </button>
+          </div>
+          <div class="form-row">
+            <input id="newName" class="input" placeholder="姓名" />
+            <input id="newNo" class="input" placeholder="学号（可选）" />
+            <button id="addStudentBtn" class="btn btn-primary">添加</button>
+          </div>
+          <div id="studentAdminList" class="list"></div>
+        </div>
+      </section>
+
+      <section id="tab-history" class="hidden">
+        <div class="card">
+          <div class="section-head">
+            <h2>历史记录</h2>
+            <span id="historySummary" class="muted small"></span>
+          </div>
+          <div class="form-row history-controls">
+            <select id="historySession" class="input"></select>
+            <button id="historyLoadBtn" class="btn btn-secondary">查看</button>
+            <button id="historyExportBtn" class="btn btn-ghost btn-small">
+              导出 CSV
+            </button>
+          </div>
+          <div id="historyList" class="table-wrap"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <h2>出勤统计</h2>
+            <button id="statsBtn" class="btn btn-ghost btn-small">刷新</button>
+          </div>
+          <p id="statsSummary" class="muted small"></p>
+          <div id="statsList" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <section id="tab-settings" class="hidden">
+        <div class="card">
+          <h2>签到设置</h2>
+          <label class="label" for="settingClassName">班级名称</label>
+          <input
+            id="settingClassName"
+            class="input"
+            maxlength="50"
+            style="margin: 6px 0 12px"
+          />
+          <label class="label" for="settingLate">开始后多少分钟算迟到</label>
+          <input
+            id="settingLate"
+            class="input"
+            type="number"
+            min="0"
+            max="120"
+            style="margin: 6px 0 6px"
+          />
+          <p class="muted small" style="margin: 0 0 12px">
+            修改后从下一轮开始生效；当前轮沿用开始时的时间设置。
+          </p>
+          <label class="label" for="settingCodeMode">签到码模式</label>
+          <select id="settingCodeMode" class="input" style="margin: 6px 0 12px">
+            <option value="daily">每轮随机</option>
+            <option value="dynamic">动态口令（自动更换）</option>
+            <option value="fixed">固定签到码</option>
+          </select>
+          <p class="muted small" style="margin: -6px 0 12px">
+            每轮开始时生成新码（固定码模式除外）；动态口令会按间隔自动更换。
+          </p>
+          <div id="dynamicPeriodRow" class="hidden">
+            <label class="label" for="settingDynamicPeriod">
+              动态口令更换间隔（秒）
+            </label>
+            <input
+              id="settingDynamicPeriod"
+              class="input"
+              type="number"
+              min="20"
+              max="600"
+              style="margin: 6px 0 6px"
+            />
+            <p class="muted small">
+              20–600 秒；学生输入当前码后约有“间隔 + 60 秒”完成签到。
+            </p>
+          </div>
+          <div id="fixedCodeRow" class="hidden">
+            <label class="label" for="settingFixedCode">
+              固定签到码（6 位数字）
+            </label>
+            <input
+              id="settingFixedCode"
+              class="input"
+              inputmode="numeric"
+              maxlength="6"
+              style="margin: 6px 0 12px"
+            />
+          </div>
+          <button id="saveSettingsBtn" class="btn btn-primary btn-block">
+            保存设置
+          </button>
+        </div>
+
+        <div class="card">
+          <h2>网络外标记</h2>
+          <p class="muted small">
+            班级要求先连接 CQUPT 校园网络；网络外只做标记，不拦截。和班长公网 IP 不在同一 /24 网段的同学会标出来，方便核对。用手机流量的同学请先提醒连接 CQUPT。
+          </p>
+          <label class="checkbox-row">
+            <input id="settingNetworkFlag" type="checkbox" />
+            <span>开启网络外标记</span>
+          </label>
+          <label class="label" for="settingAllowedCidrs">
+            额外允许的 IP / CIDR（每行一个，可不填）
+          </label>
+          <textarea
+            id="settingAllowedCidrs"
+            class="textarea"
+            style="min-height: 90px"
+            placeholder="203.0.113.0/24"
+          ></textarea>
+          <p id="settingNetworkHint" class="muted small"></p>
+        </div>
+
+        <div class="card">
+          <h2>修改管理员密码</h2>
+          <input
+            id="currentPassword"
+            class="input"
+            type="password"
+            placeholder="当前密码"
+            autocomplete="current-password"
+            style="margin-bottom: 10px"
+          />
+          <input
+            id="newPassword"
+            class="input"
+            type="password"
+            placeholder="新密码（至少 6 位）"
+            autocomplete="new-password"
+            style="margin-bottom: 10px"
+          />
+          <input
+            id="confirmPassword"
+            class="input"
+            type="password"
+            placeholder="再输一次新密码"
+            autocomplete="new-password"
+          />
+          <button
+            id="changePasswordBtn"
+            class="btn btn-primary btn-block"
+            style="margin-top: 12px"
+          >
+            修改密码
+          </button>
+        </div>
+      </section>
+
+      <footer class="footer">数据仅保存在本服务器 · 每日自动备份</footer>
+    </main>
+
+    <div id="editModal" class="modal hidden">
+      <div class="modal-card">
+        <h2>编辑学生</h2>
+        <label class="label" for="editName">姓名</label>
+        <input id="editName" class="input" style="margin: 6px 0 12px" />
+        <label class="label" for="editNo">学号（可选）</label>
+        <input id="editNo" class="input" style="margin: 6px 0 12px" />
+        <div class="modal-actions">
+          <button id="editCancelBtn" class="btn btn-secondary">取消</button>
+          <button id="editSaveBtn" class="btn btn-primary">保存</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <script src="/common.js"></script>
+    <script src="/admin.js"></script>
+  </body>
+</html>
